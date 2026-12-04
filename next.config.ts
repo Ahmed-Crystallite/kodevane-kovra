@@ -5,6 +5,24 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   // QuickJS loads its WebAssembly file from node_modules at runtime
   serverExternalPackages: ["quickjs-emscripten"],
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value:
+              "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+          },
+        ],
+      },
+    ];
+  },
   // Lets a production build run next to a running dev server (NEXT_DIST_DIR=.next-prod)
   distDir: process.env.NEXT_DIST_DIR || ".next",
 };

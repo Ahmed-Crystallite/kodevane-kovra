@@ -21,12 +21,10 @@ const serif = Instrument_Serif({
   variable: "--font-instrument-serif",
 });
 
+// Open Graph and Twitter tags (including the image) come from the root layout;
+// setting openGraph here would replace them and drop the image.
 export const metadata: Metadata = {
   description: BRAND.description,
-  openGraph: {
-    title: `${BRAND.name}: ${BRAND.tagline}`,
-    description: BRAND.description,
-  },
 };
 
 async function isSignedIn() {
