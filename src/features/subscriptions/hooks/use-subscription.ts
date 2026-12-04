@@ -1,26 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
-import { authClient } from "@/lib/auth-client";
+import { useTRPC } from "@/trpc/client";
 
-export const useSubscription = () => {
-  return useQuery({
-    queryKey: ["subscription"],
-    queryFn: async () => {
-      const { data } = await authClient.customer.state();
-      return data;
-    },
-  });
-};
-
+/** Pro status decided on the server: PRO_EMAILS list first, then Polar. */
 export const useHasActiveSubscription = () => {
-  const { data: customerState, isLoading, ...rest } = useSubscription();
-
-  const hasActiveSubscription =
-    customerState?.active_subscriptions &&
-    customerState.active_subscriptions.length > 0;
+  const trpc = useTRPC();
+  const { data, isLoading, ...rest } = useQuery(
+    trpc.subscriptions.status.queryOptions(),
+  );
 
   return {
-    hasActiveSubscription,
-    subscription: customerState?.active_subscriptions?.[0],
+    hasActiveSubscription: data?.isPro ?? false,
+    source: data?.source,
     isLoading,
     ...rest,
   };
