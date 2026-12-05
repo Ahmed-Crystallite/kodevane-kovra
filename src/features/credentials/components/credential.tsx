@@ -95,16 +95,21 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
     setPartError(null);
     if (meta.fields) {
       const filled = meta.fields.filter((f) => parts[f.name]?.trim());
+      const missing = meta.fields.filter(
+        (f) => !f.optional && !parts[f.name]?.trim(),
+      );
       if (filled.length === 0 && isEdit) {
         values.value = "";
-      } else if (filled.length < meta.fields.length) {
-        setPartError("Fill in every field");
+      } else if (missing.length > 0) {
+        setPartError(
+          isEdit
+            ? "To change it, fill in every required field again"
+            : "Fill in every required field",
+        );
         return;
       } else {
         values.value = JSON.stringify(
-          Object.fromEntries(
-            meta.fields.map((f) => [f.name, parts[f.name].trim()]),
-          ),
+          Object.fromEntries(filled.map((f) => [f.name, parts[f.name].trim()])),
         );
       }
     }
@@ -217,6 +222,12 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
                         className="text-sm font-medium"
                       >
                         {f.label}
+                        {f.optional && (
+                          <span className="font-normal text-muted-foreground">
+                            {" "}
+                            (optional)
+                          </span>
+                        )}
                       </label>
                       <Input
                         id={`cred-${f.name}`}
@@ -233,7 +244,7 @@ export const CredentialForm = ({ initialData }: CredentialFormProps) => {
                   {isEdit && (
                     <p className="text-sm text-muted-foreground">
                       Saved and encrypted. Leave empty to keep it, or fill in
-                      both to replace it.
+                      the required fields to replace it.
                     </p>
                   )}
                   {meta.help && (

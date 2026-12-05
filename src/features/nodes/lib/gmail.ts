@@ -2,16 +2,64 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import nodemailer from "nodemailer";
 
-export type GmailAccount = { email: string; appPassword: string };
+type MailServer = { host: string; port: number };
+
+export type GmailAccount = {
+  email: string;
+  appPassword: string;
+  /** Address shown as the sender, e.g. an alias of this mailbox */
+  fromEmail?: string;
+  smtp: MailServer;
+  imap: MailServer;
+};
+
+const GMAIL_SMTP: MailServer = { host: "smtp.gmail.com", port: 465 };
+const GMAIL_IMAP: MailServer = { host: "imap.gmail.com", port: 993 };
+
+/** "smtp.example.com" or "smtp.example.com:587"; empty means Gmail. */
+const parseServer = (
+  value: unknown,
+  fallback: MailServer,
+  label: string,
+): MailServer => {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return fallback;
+  const match = raw.match(/^([a-z0-9.-]+)(?::(\d{1,5}))?$/i);
+  const port = match?.[2] ? Number(match[2]) : fallback.port;
+  if (!match || port < 1 || port > 65_535) {
+    throw new Error(
+      `${label} server must look like mail.example.com or mail.example.com:${fallback.port}`,
+    );
+  }
+  return { host: match[1].toLowerCase(), port };
+};
+
+export const isGmailServer = (account: GmailAccount) =>
+  account.smtp.host === GMAIL_SMTP.host;
 
 export const parseGmailCredential = (secret: string): GmailAccount => {
-  const parsed = JSON.parse(secret) as Partial<GmailAccount>;
-  if (!parsed.email || !parsed.appPassword) {
-    throw new Error("Gmail credential needs an email and an app password");
+  const parsed = JSON.parse(secret) as Record<string, unknown>;
+  const email = typeof parsed.email === "string" ? parsed.email.trim() : "";
+  const password =
+    typeof parsed.appPassword === "string" ? parsed.appPassword : "";
+  if (!email || !password) {
+    throw new Error("Email credential needs an email and a password");
+  }
+  const smtp = parseServer(parsed.smtpServer, GMAIL_SMTP, "SMTP");
+  const imap = parseServer(parsed.imapServer, GMAIL_IMAP, "IMAP");
+  const fromEmail =
+    typeof parsed.fromEmail === "string" ? parsed.fromEmail.trim() : "";
+  if (fromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) {
+    throw new Error("Send-as address is not a valid email");
   }
   return {
-    email: parsed.email,
-    appPassword: parsed.appPassword.replace(/\s+/g, ""),
+    email,
+    // Google shows app passwords in groups of four; real passwords keep their spaces
+    appPassword:
+      smtp.host === GMAIL_SMTP.host ? password.replace(/\s+/g, "") : password,
+    fromEmail: fromEmail || undefined,
+    smtp,
+    imap,
   };
 };
 
@@ -27,15 +75,18 @@ export const sendGmail = async (
   },
 ) => {
   const transport = nodemailer.createTransport({
-    host: "smtp.gmail.com",
-    port: 465,
-    secure: true,
+    host: account.smtp.host,
+    port: account.smtp.port,
+    // 465 is TLS from the start; other ports must upgrade with STARTTLS
+    secure: account.smtp.port === 465,
+    requireTLS: account.smtp.port !== 465,
     auth: { user: account.email, pass: account.appPassword },
   });
+  const sender = account.fromEmail ?? account.email;
   const info = await transport.sendMail({
     from: mail.fromName
-      ? `"${mail.fromName.replace(/"/g, "")}" <${account.email}>`
-      : account.email,
+      ? `"${mail.fromName.replace(/"/g, "")}" <${sender}>`
+      : sender,
     to: mail.to,
     subject: mail.subject,
     text: mail.text,
@@ -64,9 +115,11 @@ const withInbox = async <T>(
   fn: (client: ImapFlow) => Promise<T>,
 ) => {
   const client = new ImapFlow({
-    host: "imap.gmail.com",
-    port: 993,
-    secure: true,
+    host: account.imap.host,
+    port: account.imap.port,
+    // 993 is TLS from the start; other ports must upgrade with STARTTLS
+    secure: account.imap.port === 993,
+    doSTARTTLS: account.imap.port === 993 ? undefined : true,
     auth: { user: account.email, pass: account.appPassword },
     logger: false,
   });

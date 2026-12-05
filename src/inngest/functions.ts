@@ -503,12 +503,16 @@ export const gmailPoll = inngest.createFunction(
           .trim();
         const matching = messages.filter(
           (m) =>
-            m.from.toLowerCase() !== account.email.toLowerCase() &&
+            // Skip mail we sent ourselves, from the login or the send-as alias
+            ![account.email, account.fromEmail ?? ""].some(
+              (own) => own && m.from.toLowerCase() === own.toLowerCase(),
+            ) &&
             (!fromFilter ||
               `${m.fromName} ${m.from}`.toLowerCase().includes(fromFilter)) &&
             (!subjectFilter ||
               m.subject.toLowerCase().includes(subjectFilter)) &&
-            (trigger.data.repliesOnly !== "true" || !!m.inReplyTo),
+            // The switch saves a boolean; older data may hold the string "true"
+            (String(trigger.data.repliesOnly) !== "true" || !!m.inReplyTo),
         );
 
         for (const email of matching) {

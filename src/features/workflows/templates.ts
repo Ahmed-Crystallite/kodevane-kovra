@@ -1,4 +1,5 @@
 import { NodeType } from "@/generated/prisma";
+import { OUTREACH_TEMPLATES } from "./outreach-templates";
 
 type TemplateNode = {
   key: string;
@@ -362,4 +363,5 @@ export const WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
       ["files", "notify", "done"],
     ],
   },
+  ...OUTREACH_TEMPLATES,
 ];

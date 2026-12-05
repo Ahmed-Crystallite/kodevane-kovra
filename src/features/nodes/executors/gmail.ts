@@ -1,6 +1,11 @@
 import type { NodeExecutor } from "@/features/executions/types";
 import { CredentialType } from "@/generated/prisma";
-import { parseGmailCredential, searchGmail, sendGmail } from "../lib/gmail";
+import {
+  isGmailServer,
+  parseGmailCredential,
+  searchGmail,
+  sendGmail,
+} from "../lib/gmail";
 import {
   fail,
   getCredentialSecret,
@@ -94,7 +99,9 @@ export const gmailExecutor: NodeExecutor<GmailData> = async ({
         if (/invalid login|auth/i.test(message)) {
           return fail(
             "Gmail",
-            "Gmail rejected the login. Use an App Password (Google Account → Security → App passwords), not your normal password.",
+            isGmailServer(account)
+              ? "Gmail rejected the login. Use an App Password (Google Account → Security → App passwords), not your normal password."
+              : `${account.smtp.host} rejected the login. Check the email, password and servers in this credential.`,
           );
         }
         throw error;

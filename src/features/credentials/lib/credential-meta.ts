@@ -13,6 +13,7 @@ type CredentialMeta = {
     label: string;
     placeholder: string;
     secret?: boolean;
+    optional?: boolean;
   }[];
 };
 
@@ -59,18 +60,36 @@ export const credentialMeta: Record<CredentialType, CredentialMeta> = {
     multiline: true,
   },
   [CredentialType.GMAIL]: {
-    label: "Gmail",
+    label: "Gmail or other mailbox",
     logo: "/logos/gmail.svg",
-    valueLabel: "Gmail account",
+    valueLabel: "Email account",
     placeholder: "",
-    help: "Use a Google App Password, not your normal password: Google Account → Security → 2-Step Verification → App passwords. Sends over SMTP and reads the inbox over IMAP.",
+    help: "Gmail: leave the servers empty and use a Google App Password (Google Account → Security → 2-Step Verification → App passwords). Other providers: use the mailbox password and their servers, e.g. Hostinger: smtp.hostinger.com:465 and imap.hostinger.com:993. Sends over SMTP and reads the inbox over IMAP.",
     fields: [
-      { name: "email", label: "Gmail address", placeholder: "you@gmail.com" },
+      { name: "email", label: "Email address", placeholder: "you@gmail.com" },
       {
         name: "appPassword",
-        label: "App password",
+        label: "Password (app password for Gmail)",
         placeholder: "abcd efgh ijkl mnop",
         secret: true,
+      },
+      {
+        name: "smtpServer",
+        label: "SMTP server",
+        placeholder: "smtp.hostinger.com:465 (empty for Gmail)",
+        optional: true,
+      },
+      {
+        name: "imapServer",
+        label: "IMAP server",
+        placeholder: "imap.hostinger.com:993 (empty for Gmail)",
+        optional: true,
+      },
+      {
+        name: "fromEmail",
+        label: "Send as",
+        placeholder: "An alias of this mailbox, e.g. sales@yourdomain.com",
+        optional: true,
       },
     ],
   },
